@@ -126,7 +126,23 @@ trivy image --severity HIGH,CRITICAL ghcr.io/a-belhadj/caddy-cloudflare:2
 
 ## Known CVEs
 
-This image is the official Caddy plus the Cloudflare plugin: Go dependencies are whatever Caddy's own `go.mod` pins, and they cannot be overridden here. Scanners may therefore flag some of them until Caddy bumps them. The build never fails on CVEs. The badge above compares the official `caddy:2` (this image's base) with this image, and each [workflow run](https://github.com/a-belhadj/caddy-cloudflare/actions/workflows/build.yml) summary shows both scans side by side, plus any CVE added versus the official image. The full list is in the summary of each run and in the [Security tab](https://github.com/a-belhadj/caddy-cloudflare/security/code-scanning).
+This image is the official Caddy plus the Cloudflare plugin: Go dependencies are whatever Caddy's own `go.mod` pins, except for the [temporary pins](#temporary-dependency-pins) below. Scanners may therefore flag some of them until Caddy bumps them. The build never fails on CVEs. The badge above compares the official `caddy:2` (this image's base) with this image, and each [workflow run](https://github.com/a-belhadj/caddy-cloudflare/actions/workflows/build.yml) summary shows both scans side by side, plus any CVE added versus the official image. The full list is in the summary of each run and in the [Security tab](https://github.com/a-belhadj/caddy-cloudflare/security/code-scanning).
+
+### Temporary dependency pins
+
+The `Dockerfile` forces some modules above the version shipped by Caddy, with `xcaddy --replace`. A forgotten pin ends up **downgrading** the module once Caddy moves past it.
+
+| Module | Pinned to | Remove once `caddy:2` ships |
+|--------|-----------|-----------------------------|
+| `golang.org/x/net` | v0.62.0 | >= v0.62.0 |
+| `github.com/klauspost/compress` | v1.20.3 | >= v1.20.3 |
+
+To remove a pin:
+
+1. Check what the official image ships: `docker run --rm --entrypoint caddy caddy:2 build-info | grep -E 'golang.org/x/net|klauspost/compress'`. The CI also emits a warning when `caddy:2` no longer has a HIGH/CRITICAL CVE on a pinned module.
+2. Delete its `--replace` line and `# shortcut:` comment in the `Dockerfile`.
+3. Remove it from the pin check loop in `.github/workflows/build.yml`, and from this table.
+4. Run `make scan`.
 
 ## Verify the plugin
 

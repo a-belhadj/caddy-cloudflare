@@ -44,6 +44,9 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      - name: Smoke test (plugin, compression, HTTP/2)
+        run: test/smoke.sh caddy-cf:scan
+
       - name: Extract Caddy version
         id: ver
         run: |
@@ -85,11 +88,13 @@ jobs:
 
       - name: Check Dockerfile --replace pin is still needed
         run: |
-          # Official image no longer flags x/net => Caddy caught up. Warning only: publication must not stop.
-          n=$(jq '[.Results[]?.Vulnerabilities[]? | select(.PkgName == "golang.org/x/net")] | length' trivy-official.json)
-          if [ "$n" -eq 0 ]; then
-            echo "::warning::caddy:2 no longer ships a vulnerable x/net: remove the --replace pin in the Dockerfile"
-          fi
+          # Official image no longer flags a pinned module => Caddy caught up. Warning only: publication must not stop.
+          for pkg in golang.org/x/net github.com/klauspost/compress; do
+            n=$(jq --arg p "$pkg" '[.Results[]?.Vulnerabilities[]? | select(.PkgName == $p)] | length' trivy-official.json)
+            if [ "$n" -eq 0 ]; then
+              echo "::warning::caddy:2 no longer ships a vulnerable $pkg: remove its --replace pin in the Dockerfile"
+            fi
+          done
 
       - name: Publish CVE report and badge data
         run: |
@@ -191,7 +196,7 @@ jobs:
 
       - name: Attest SBOM
         if: github.event_name != 'pull_request'
-        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ steps.push.outputs.digest }}
